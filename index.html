@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SoccerSite · ACCA parser (só win/pending, com verificação FT)</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(145deg, #0b1f2a 0%, #1a2f3b 100%);
+            color: #eef4f8;
+            padding: 24px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1300px;
+            margin: 0 auto;
+        }
+        
+        header {
+            text-align: center;
+            padding: 16px 0 24px;
+            border-bottom: 1px solid #3a5060;
+            margin-bottom: 32px;
+        }
+        
+        h1 {
+            font-size: 2.8rem;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #f5b042, #fdd97c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 6px;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #b0c7d4;
+            font-weight: 300;
+        }
+        
+        .card {
+            background: rgba(18, 34, 43, 0.8);
+            backdrop-filter: blur(3px);
+            border-radius: 24px;
+            padding: 24px;
+            box-shadow: 0 20px 30px -10px rgba(0,0,0,0.6);
+            border: 1px solid #3d5564;
+        }
+        
+        h2 {
+            font-size: 1.9rem;
+            margin-bottom: 20px;
+            color: #f8cb6e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 2px solid #f8cb6e30;
+            padding-bottom: 12px;
+        }
+        
+        .results-grid {
+            background: #0f262f;
+            border-radius: 18px;
+            padding: 16px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-size: 0.9rem;
+            border: 1px solid #2f4b57;
+        }
+        
+        .acca-group {
+            background: #17323d;
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 24px;
+            border-left: 6px solid #f5b042;
+        }
+        
+        .acca-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: #fdd97c;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .acca-title span {
+            background: #2c4855;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-size: 0.8rem;
+            color: #cde3ed;
+        }
+        
+        .match-row {
+            display: grid;
+            grid-template-columns: 2.2fr 1.5fr 0.7fr 1.2fr 0.8fr 0.6fr;
+            gap: 8px;
+            background: #1f3f4b;
+            margin: 6px 0;
+            padding: 10px 14px;
+            border-radius: 30px;
+            align-items: center;
+            font-size: 0.85rem;
+            border: 1px solid #3d6575;
+        }
+        
+        .match-row.header {
+            background: #0b262f;
+            font-weight: 600;
+            color: #bdd7e3;
+            border: none;
+            font-size: 0.8rem;
+        }
+        
+        .match-row .teams {
+            font-weight: 500;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .match-row .tip-badge {
+            background: #f5b04220;
+            border: 1px solid #f5b04260;
+            padding: 4px 8px;
+            border-radius: 30px;
+            font-weight: 600;
+            color: #fdd97c;
+            text-align: center;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+        
+        .match-row .score-badge {
+            font-family: monospace;
+            font-weight: 700;
+            color: #f0f0f0;
+            background: #0d3942;
+            padding: 2px 8px;
+            border-radius: 20px;
+            text-align: center;
+        }
+        
+        .match-row .result-badge {
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-weight: 600;
+            text-align: center;
+            background: #2c3e50;
+        }
+        .result-badge.win { background: #1f7b4d; color: white; }
+        .result-badge.pending { background: #7a6000; color: #ffe484; }
+        /* loss nunca será exibido */
+        
+        .json-output {
+            background: #0a1c24;
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid #3a6579;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            max-height: 380px;
+            color: #cde3ed;
+        }
+        
+        .no-data {
+            text-align: center;
+            color: #809caa;
+            font-style: italic;
+            padding: 32px;
+        }
+        
+        .stats-badge {
+            background: #2b4d5b;
+            padding: 4px 10px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            color: #e2f0f5;
+        }
+        
+        footer {
+            text-align: center;
+            margin-top: 32px;
+            color: #62838f;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>⚽ SoccerSite · ACCA parser (FT verification)</h1>
+        <div class="subtitle">Resultado só é win se jogo encerrado (timestamp +3h). Caso contrário pending.</div>
+    </header>
+
+    <div class="card">
+        <h2>📊 ACCA groups & JSON (sem "loss")</h2>
+        <div class="results-grid" id="resultsGrid">
+            <div class="no-data">⏳ aguardando conteúdo HTML...</div>
+        </div>
+
+        <div style="margin-top: 28px;">
+            <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 12px;">
+                <span style="font-size: 1.2rem;">📋 JSON final (apenas win/pending)</span>
+                <span class="stats-badge" id="accaCount">0 grupos</span>
+            </div>
+            <div class="json-output" id="jsonOutput">{}</div>
+        </div>
+    </div>
+    <footer>horário UTC comparado com atual · placar só é considerado se partida já terminou (3h após início)</footer>
+</div>
+
+<script>
+    // ------------------------------------------------------------
+    //  recebe HTML do Android
+    // ------------------------------------------------------------
+    var htmlContentVariable = '';
+
+    function setHtmlContent(html) {
+        htmlContentVariable = html;
+        parseAndDisplay();
+    }
+
+    // ------------------------------------------------------------
+    //  friendly tip transformer (igual antes)
+    // ------------------------------------------------------------
+    function transformTip(rawTip, team1, team2) {
+        if (!rawTip) return rawTip || '';
+        const tip = rawTip.trim().toUpperCase();
+        if (tip === '1') return team1.trim();
+        if (tip === '2') return team2.trim();
+        if (tip === '1X') return `${team1.trim()}/Draw`;
+        if (tip === '2X') return `${team2.trim()}/Draw`;
+        if (tip === 'Y') return 'BTTS';
+        if (tip === 'N') return 'NBTTS';
+        if (tip === 'U') return 'Under 2.5 Goals';
+        if (tip === 'O') return 'Over 2.5 Goals';
+        return rawTip;
+    }
+
+    // ------------------------------------------------------------
+    //  determina se a partida já terminou (timestamp + 2h < agora)
+    // ------------------------------------------------------------
+    function isMatchFinished(timestampSec) {
+        if (!timestampSec || isNaN(timestampSec)) return false;
+        const now = Math.floor(Date.now() / 1000);          // segundos UTC
+        const matchEndEstimate = timestampSec + (2 * 3600); // 2 horas depois do apito inicial
+        return now > matchEndEstimate;
+    }
+
+    // ------------------------------------------------------------
+    //  resultado apenas se FT e baseado no raw tip
+    //  retorna 'win' se acertou, senão retorna 'pending' (NUNCA 'loss')
+    // ------------------------------------------------------------
+    function determineResultIfFinished(rawTip, score1, score2, accaType, timestampSec) {
+        // se não tem timestamp ou jogo não encerrado → pending
+        if (!isMatchFinished(timestampSec)) return 'pending';
+
+        // se não tem placar numérico → pending
+        const home = parseInt(score1, 10);
+        const away = parseInt(score2, 10);
+        if (isNaN(home) || isNaN(away)) return 'pending';
+
+        const outcome = (home > away) ? 'H' : (away > home) ? 'A' : 'D';
+        const tip = (rawTip || '').trim().toUpperCase();
+
+        // 1) 1X2 family
+        if (['winacca', 'trebleacca'].includes(accaType)) {
+            const expected = { '1': 'H', 'X': 'D', '2': 'A' }[tip];
+            return expected === outcome ? 'win' : 'pending';   // loss vira pending
+        }
+
+        // 2) Draw No Bet treble
+        if (accaType === 'dnbtrebleacca') {
+            if (tip === '1' && outcome === 'H') return 'win';
+            if (tip === '2' && outcome === 'A') return 'win';
+            return 'pending';   // qualquer outro (draw ou derrota) → pending
+        }
+
+        // 3) Double Chance treble
+        if (accaType === 'dctrebleacca') {
+            if (tip === '1X' && (outcome === 'H' || outcome === 'D')) return 'win';
+            if (tip === '12' && (outcome === 'H' || outcome === 'A')) return 'win';
+            if (tip === '2X' && (outcome === 'A' || outcome === 'D')) return 'win';
+            return 'pending';
+        }
+
+        // 4) BTTS
+        if (accaType === 'bttsacca') {
+            const bothScored = (home > 0 && away > 0);
+            if (tip === 'Y' && bothScored) return 'win';
+            if (tip === 'N' && !bothScored) return 'win';
+            return 'pending';
+        }
+
+        // 5) Over/Under 2.5
+        if (accaType === 'ouacca') {
+            const total = home + away;
+            const over = total > 2.5;
+            if (tip === 'O' && over) return 'win';
+            if (tip === 'U' && !over) return 'win';
+            return 'pending';
+        }
+
+        return 'pending';
+    }
+
+    // ------------------------------------------------------------
+    //  parser principal
+    // ------------------------------------------------------------
+    function parseSoccerSiteAccas(htmlString) {
+        if (!htmlString || htmlString.trim() === '') return [];
+
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlString, 'text/html');
+
+        const accaCards = doc.querySelectorAll('.grid.topgrid');
+        const result = [];
+
+        for (let card of accaCards) {
+            const h2El = card.querySelector('.leaguetip h2.leaguesh2');
+            if (!h2El) continue;
+            const title = h2El.textContent.trim();
+
+            let key = '';
+            if (title.includes('Win Accumulator')) key = 'winacca';
+            else if (title.includes('Treble Tip') && !title.includes('Draw No Bet') && !title.includes('Double Chance')) key = 'trebleacca';
+            else if (title.includes('Draw No Bet Treble')) key = 'dnbtrebleacca';
+            else if (title.includes('Double Chance Treble')) key = 'dctrebleacca';
+            else if (title.includes('BTTS Accumulator')) key = 'bttsacca';
+            else if (title.includes('Over/Under 2.5')) key = 'ouacca';
+            else continue;
+
+            const matchNodes = card.querySelectorAll('[itemscope][itemtype="http://schema.org/SportsEvent"]');
+            const matches = [];
+
+            for (let match of matchNodes) {
+                try {
+                    // times
+                    const teamSpans = match.querySelectorAll('.prediteams .divteam span');
+                    if (teamSpans.length < 2) continue;
+                    const team1 = teamSpans[0]?.textContent.trim() || '';
+                    const team2 = teamSpans[1]?.textContent.trim() || '';
+
+                    // timestamp (segundos)
+                    let timestampSec = null;
+                    const tsSpan = match.querySelector('.datetip .timezone-date, .datetip .timezone-time');
+                    if (tsSpan && tsSpan.dataset.timezoneTimestamp) {
+                        timestampSec = parseInt(tsSpan.dataset.timezoneTimestamp, 10);
+                    }
+
+                    // data/hora para exibição
+                    let dateStr = '', timeStr = '';
+                    if (timestampSec && !isNaN(timestampSec)) {
+                        const d = new Date(timestampSec * 1000);
+                        dateStr = d.getUTCFullYear() + '-' +
+                            String(d.getUTCMonth() + 1).padStart(2, '0') + '-' +
+                            String(d.getUTCDate()).padStart(2, '0');
+                        timeStr = String(d.getUTCHours()).padStart(2, '0') + ':' +
+                            String(d.getUTCMinutes()).padStart(2, '0');
+                    }
+
+                    // raw tip
+                    let rawTip = '';
+                    const tipSpan = match.querySelector('.preditip .nostartip');
+                    if (tipSpan) {
+                        rawTip = tipSpan.textContent.trim();
+                    } else {
+                        const tipDiv = match.querySelector('.preditip div[data-for]');
+                        rawTip = tipDiv ? tipDiv.getAttribute('data-for') : '';
+                    }
+
+                    // friendly tip
+                    const displayTip = transformTip(rawTip, team1, team2);
+
+                    // odds
+                    const oddsDiv = match.querySelector('.prediodd div');
+                    let odd = oddsDiv ? oddsDiv.textContent.trim() : '';
+
+                    // placar real
+                    const scorelineDiv = match.querySelector('.prediscore .scoreline');
+                    let score1 = '', score2 = '';
+                    if (scorelineDiv) {
+                        const scoreText = scorelineDiv.textContent.trim();
+                        if (scoreText && scoreText.includes('-')) {
+                            const parts = scoreText.split('-');
+                            if (parts.length === 2) {
+                                score1 = parts[0].trim();
+                                score2 = parts[1].trim();
+                            }
+                        }
+                    }
+
+                    // resultado (apenas win ou pending)
+                    const result = determineResultIfFinished(rawTip, score1, score2, key, timestampSec);
+
+                    matches.push({
+                        date: dateStr,
+                        time: timeStr,
+                        team1,
+                        team2,
+                        scoreteam1: score1,
+                        scoreteam2: score2,
+                        tip: displayTip,
+                        odd,
+                        result
+                    });
+                } catch (e) {
+                    console.warn('erro ao processar match', e);
+                }
+            }
+
+            if (matches.length > 0) {
+                const accaObject = {};
+                accaObject[key] = JSON.stringify(matches);
+                result.push(accaObject);
+            }
+        }
+
+        return result;
+    }
+
+    // ------------------------------------------------------------
+    //  exibição
+    // ------------------------------------------------------------
+    function parseAndDisplay() {
+        const gridDiv = document.getElementById('resultsGrid');
+        const jsonPre = document.getElementById('jsonOutput');
+        const countSpan = document.getElementById('accaCount');
+
+        if (!htmlContentVariable) {
+            gridDiv.innerHTML = '<div class="no-data">❌ Nenhum HTML fornecido. Use setHtmlContent(html).</div>';
+            jsonPre.textContent = '[]';
+            countSpan.textContent = '0 grupos';
+            return;
+        }
+
+        const accaGroups = parseSoccerSiteAccas(htmlContentVariable);
+        countSpan.textContent = accaGroups.length + (accaGroups.length === 1 ? ' grupo' : ' grupos');
+
+        if (accaGroups.length === 0) {
+            gridDiv.innerHTML = '<div class="no-data">🔍 Nenhum grupo accumulator encontrado (estrutura diferente)</div>';
+            jsonPre.textContent = '[]';
+            return;
+        }
+
+        let visualHtml = '';
+        accaGroups.forEach(group => {
+            const [key, matchesJson] = Object.entries(group)[0];
+            const matches = JSON.parse(matchesJson);
+            const displayName = key.replace('acca', '').toUpperCase() + ' ACCA';
+
+            visualHtml += `<div class="acca-group">`;
+            visualHtml += `<div class="acca-title">⚡ ${displayName} <span>${matches.length} palpites</span></div>`;
+
+            visualHtml += `<div class="match-row header">
+                <div>Times</div><div>Palpite</div><div>Odd</div><div>Placar</div><div>Início (UTC)</div><div>Resultado</div>
+            </div>`;
+
+            matches.forEach(m => {
+                const scoreDisplay = (m.scoreteam1 && m.scoreteam2) ? `${m.scoreteam1}–${m.scoreteam2}` : '⚽ –';
+                const resultClass = m.result === 'win' ? 'win' : 'pending';
+                visualHtml += `<div class="match-row">
+                    <div class="teams" title="${m.team1} vs ${m.team2}">${m.team1} – ${m.team2}</div>
+                    <div><span class="tip-badge">${m.tip}</span></div>
+                    <div class="odds">${m.odd}</div>
+                    <div class="score-badge">${scoreDisplay}</div>
+                    <div>${m.date ? m.date.substr(5) + ' ' + m.time : '--'}</div>
+                    <div><span class="result-badge ${resultClass}">${m.result}</span></div>
+                </div>`;
+            });
+
+            visualHtml += `</div>`;
+        });
+
+        gridDiv.innerHTML = visualHtml;
+        jsonPre.textContent = JSON.stringify(accaGroups, null, 2);
+    }
+
+    window.addEventListener('load', function() {
+        if (htmlContentVariable) parseAndDisplay();
+    });
+</script>
+</body>
+</html>
